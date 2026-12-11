@@ -1,56 +1,166 @@
 # L4LoadBalancer
 
-Overview of Architecture
+A C#/.NET load-balancing project that distributes incoming API requests across multiple backend server instances.
 
-This project works with a LoadBalancer project that is an API project, that will be called by the user and any calls to the underlying servers is denied as they will not know
-the header value required to connect to any instance directly, the load balancer will know this secret only.
+The project demonstrates backend service routing, server health monitoring, request authentication and round-robin load distribution.
 
-Then the server instances are created from the SimpleBackendServer example that is provided here as well, first you spin these up, which are also API projects but have an auth check that will return forbidden without the expected request header being present. Then this will store the amount of connections to itself and a status to report its current count of connections and the port number that it is running on.
+## Overview
 
-Basically this architecture, is 3 or more servers that are fronted by an API load balancer operating at Level 4 of the OSI model. So the routing is using connection termination and not passthrough, as we modify and provide the necessary auth header to ensure that the requests to the servers is accepted without ever exposing this to the clients. The aim of this is to evenly rotate in simple round-robin fashion through all available and healthy servers. This also will remove and add servers with 5 second periodic checks in a separate thread process to ensure that the servers are added or removed as they report healthy or not.
+L4LoadBalancer provides a central API endpoint that routes incoming requests to available backend server instances.
 
+Rather than allowing clients to communicate directly with backend servers, requests pass through the load balancer. The load balancer manages the authentication header required by backend instances and distributes requests between healthy servers.
 
-Instructions how to run programme:
+The system periodically checks backend availability and automatically updates its list of available servers.
 
-Open the directory to where this file is and run the servers.bat file which runs these commands:
+## Architecture
 
-cd SimpleBackendServer/
-start cmd /k "dotnet run --urls https://localhost:9001"
-start cmd /k "dotnet run --urls https://localhost:9002"
-start cmd /k "dotnet run --urls https://localhost:9003"
+The solution consists of two main components:
 
-This will spin up 3 instances on the given ports, you may spin up more if you wish by modifying the file here
+### LoadBalancer
+- Receives incoming API requests.
+- Maintains a list of backend server instances.
+- Distributes requests using round-robin routing.
+- Performs periodic health checks.
+- Adds or removes servers based on their availability.
+- Supplies the required authentication header when communicating with backend instances.
+- Provides administrative endpoints for monitoring server status.
 
-We then want to spin up the instace of the load balancer, to do this navigate from here to the directory /LoadBalancer
+### SimpleBackendServer
+- Runs as an independent API server instance.
+- Requires an authentication header for incoming requests.
+- Tracks the number of connections received.
+- Exposes endpoints for connection statistics and server status.
 
-then run:
+Multiple backend instances can run simultaneously on different ports.
+
+## Key Features
+
+- Round-robin request distribution.
+- Multiple backend server instances.
+- Periodic health checks every five seconds.
+- Automatic server availability management.
+- Header-based authentication between services.
+- Connection tracking per backend instance.
+- Administrative monitoring endpoints.
+- Independent backend service instances.
+
+## Technologies
+
+- C#
+- .NET
+- ASP.NET Core Web API
+- HTTP APIs
+- REST
+- Header-based authentication
+- Multi-instance backend architecture
+
+## Getting Started
+
+### Prerequisites
+
+- .NET SDK
+- Git
+- Postman or another HTTP client
+
+### 1. Start the backend servers
+
+From the project root, execute:
+
+```bat
+servers.bat
+```
+
+This starts three backend instances:
+
+| Instance | Port |
+|---|---|
+| Backend 1 | 9001 |
+| Backend 2 | 9002 |
+| Backend 3 | 9003 |
+
+The batch file can be modified to start additional instances.
+
+### 2. Start the load balancer
+
+Navigate to the `LoadBalancer` directory and run:
+
+```bash
 dotnet run 9001 9002 9003 --urls=https://localhost:1001
+```
 
-This will allow you to then run the postman URLs
+The load balancer will start on port 1001 and connect to the configured backend instances.
 
-/admin/status -> will return the state of the servers connected and will list a status overview of the server name, total calls made to it as a list of servers to give overview
+## API Endpoints
 
-/admin/connect -> will return the name of the server instance running and the total count of calls made to this server since it was created
-This is pdated and incremented in each call made to it, including this current call
+### Load Balancer
 
-If you do not want to create the postman url's for the given example above, we can call the following endpoints in a new GET request in postman:
-(will not work in browser, must use postman GET request with header that is needed:
-X-LB-SECRET : my-secret)
+| Endpoint | Description |
+|---|---|
+| `/admin/status` | Returns the current backend server status and connection information. |
+| `/admin/connect` | Returns connection information for the selected backend instance. |
 
-load balancer:
-(works with simple get request from browser as loadbalancer should know a header secret to allow access to the underlying servers only)
+Example:
 
-https://localhost:1001/admin/connect
-https://localhost:1001/admin/status
+```http
+GET https://localhost:1001/admin/status
+GET https://localhost:1001/admin/connect
+```
 
-server instances:
-(will not work in browser, must use postman GET request with header that is needed:
-X-LB-SECRET : my-secret)
+### Backend Servers
 
-https://localhost:9001/connect
-https://localhost:9001/status
-https://localhost:9002/connect
-https://localhost:9002/status
-https://localhost:9003/connect
-https://localhost:9003/status
+| Endpoint | Description |
+|---|---|
+| `/connect` | Returns the backend instance name and connection count. |
+| `/status` | Returns backend server status information. |
 
+Example:
+
+```http
+GET https://localhost:9001/connect
+GET https://localhost:9001/status
+```
+
+Repeat against ports 9002 and 9003 to inspect the other instances.
+
+### Authentication
+
+Backend instances require the following request header:
+
+```http
+X-LB-SECRET: my-secret
+```
+
+The load balancer supplies this header when communicating with backend servers.
+
+For direct testing of backend endpoints, include the header in Postman.
+
+The example secret is for local demonstration only. A production implementation should use securely managed secrets.
+
+## Monitoring
+
+The administrative status endpoint provides an overview of connected backend instances, including their availability and connection counts.
+
+This makes it possible to observe how requests are distributed across the available servers.
+
+## Project Objectives
+
+This project explores several backend engineering concepts:
+
+- Load balancing and request distribution.
+- Service availability and health monitoring.
+- API authentication.
+- Multi-instance application architecture.
+- HTTP request routing.
+- Backend service communication.
+- Operational monitoring.
+
+## Future Improvements
+
+Potential areas for further development include:
+
+- Configurable load-balancing strategies.
+- More advanced health-check mechanisms.
+- Structured logging and metrics.
+- Improved configuration and secret management.
+- Automated integration and performance testing.
+- Containerised deployment.
